@@ -99,6 +99,17 @@ class MeteoNetworkCoordinator(DataUpdateCoordinator):
                             return match.group(1)
         return None
 
+    def _parse_float(self, value):
+        if value is None:
+            return None
+        normalized = (
+            value.replace("−", "-")
+            .replace("–", "-")
+            .replace(",", ".")
+            .replace(" ", "")
+        )
+        return float(normalized)
+
     async def _async_update_data(self):
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
@@ -112,7 +123,11 @@ class MeteoNetworkCoordinator(DataUpdateCoordinator):
 
             for sensor in self.sensors:
                 if sensor == "temperatura":
-                    value = self._extract_value(soup, "Temperatura", r"([\d.,]+)\s*[°]C")
+                    value = self._extract_value(
+                        soup,
+                        "Temperatura",
+                        r"([\-−–]?\s*[\d.,]+)\s*[°]\s*C",
+                    )
                 elif sensor == "umidita":
                     value = self._extract_value(soup, "Umidità", r"([\d.,]+)\s*%")
                 elif sensor == "pioggia":
@@ -127,7 +142,7 @@ class MeteoNetworkCoordinator(DataUpdateCoordinator):
                     value = None
 
                 if value is not None:
-                    value = float(value.replace(",", "."))
+                    value = self._parse_float(value)
                 # --- Qui la logica anti-zero solo per temperatura e umidità
                 if sensor in ("temperatura", "umidita"):
                     if value is not None and value != 0:
